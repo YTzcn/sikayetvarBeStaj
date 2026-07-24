@@ -5,6 +5,10 @@ import com.sikayetvar.beStaj.ai.dto.openai.OpenAiChatRequest;
 import com.sikayetvar.beStaj.ai.dto.openai.OpenAiChatResponse;
 import com.sikayetvar.beStaj.ai.dto.openai.OpenAiMessage;
 import com.sikayetvar.beStaj.ai.exception.openai.OpenAiIntegrationException;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -15,18 +19,16 @@ import java.util.List;
  * {@link AiChatService} sözleşmesinin OpenAI Chat Completions API'sini kullanan implementasyonu.
  */
 @Service
+@Slf4j
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
 public class OpenAiChatService implements AiChatService {
 
-    private static final String CHAT_COMPLETIONS_PATH = "/chat/completions";
-    private static final String ROLE_USER = "user";
+    static final String CHAT_COMPLETIONS_PATH = "/chat/completions";
+    static final String ROLE_USER = "user";
 
-    private final RestClient openAiRestClient;
-    private final OpenAiProperties properties;
-
-    public OpenAiChatService(RestClient openAiRestClient, OpenAiProperties properties) {
-        this.openAiRestClient = openAiRestClient;
-        this.properties = properties;
-    }
+    final RestClient openAiRestClient;
+    final OpenAiProperties properties;
 
     /**
      * Verilen kullanıcı mesajını OpenAI modeline iletir ve üretilen yanıtı döndürür.
@@ -34,14 +36,14 @@ public class OpenAiChatService implements AiChatService {
      * @param userMessage kullanıcının modele iletmek istediği mesaj
      * @return modelin ürettiği yanıt metni
      * @throws OpenAiIntegrationException API anahtarı tanımlı değilse, istek başarısız olursa
-     *                                     veya model boş yanıt dönerse fırlatılır
+     *                                     veya model boş/eksik yanıt dönerse fırlatılır
      */
     @Override
     public String getChatReply(String userMessage) {
-        if (properties.apiKey() == null || properties.apiKey().isBlank()) {
+
+        if (properties.apiKey() == null || properties.apiKey().isBlank())
             throw new OpenAiIntegrationException(
                     "OPENAI_API_KEY tanımlı değil. Lütfen ortam değişkeni olarak ayarlayın.");
-        }
 
         OpenAiChatRequest request = new OpenAiChatRequest(
                 properties.model(),
@@ -54,6 +56,7 @@ public class OpenAiChatService implements AiChatService {
     }
 
     private OpenAiChatResponse sendRequest(OpenAiChatRequest request) {
+
         try {
             return openAiRestClient.post()
                     .uri(CHAT_COMPLETIONS_PATH)
@@ -61,14 +64,20 @@ public class OpenAiChatService implements AiChatService {
                     .retrieve()
                     .body(OpenAiChatResponse.class);
         } catch (RestClientException exception) {
+            log.error(exception.getMessage(), exception);
             throw new OpenAiIntegrationException("OpenAI isteği gönderilirken bir hata oluştu.", exception);
         }
     }
 
     private String extractReply(OpenAiChatResponse response) {
-        if (response == null || response.choices() == null || response.choices().isEmpty()) {
+
+        if (response == null || response.choices() == null || response.choices().isEmpty())
             throw new OpenAiIntegrationException("OpenAI boş yanıt döndürdü.");
-        }
-        return response.choices().getFirst().message().content();
+
+        OpenAiMessage message = response.choices().getFirst().message();
+        if (message == null || message.content() == null || message.content().isBlank())
+            throw new OpenAiIntegrationException("OpenAI modelden gelen mesaj içeriği boş.");
+
+        return message.content();
     }
 }

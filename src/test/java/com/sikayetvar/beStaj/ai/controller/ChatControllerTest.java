@@ -8,11 +8,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,27 +32,10 @@ class ChatControllerTest {
     void validMessage_callsServiceAndReturnsReply() {
         when(chatService.getChatReply("Hello")).thenReturn("Hi, how can I help you?");
 
-        ChatResponse response = controller.chat(new ChatRequest("Hello"));
+        ResponseEntity<ChatResponse> response = controller.chat(new ChatRequest("Hello"));
 
-        assertThat(response.reply()).isEqualTo("Hi, how can I help you?");
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().reply()).isEqualTo("Hi, how can I help you?");
         verify(chatService).getChatReply("Hello");
-    }
-
-    @Test
-    void nullMessage_throwsExceptionWithoutCallingService() {
-        assertThatThrownBy(() -> controller.chat(new ChatRequest(null)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("boş olamaz");
-
-        verifyNoInteractions(chatService);
-    }
-
-    @Test
-    void blankMessage_throwsExceptionWithoutCallingService() {
-        assertThatThrownBy(() -> controller.chat(new ChatRequest("   ")))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("boş olamaz");
-
-        verifyNoInteractions(chatService);
     }
 }

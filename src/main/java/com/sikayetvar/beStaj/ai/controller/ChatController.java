@@ -3,6 +3,12 @@ package com.sikayetvar.beStaj.ai.controller;
 import com.sikayetvar.beStaj.ai.dto.ChatRequest;
 import com.sikayetvar.beStaj.ai.dto.ChatResponse;
 import com.sikayetvar.beStaj.ai.service.AiChatService;
+import jakarta.validation.Valid;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,13 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/ai")
+@RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE)
+@Validated
 public class ChatController {
 
-    private final AiChatService chatService;
-
-    public ChatController(AiChatService chatService) {
-        this.chatService = chatService;
-    }
+    final AiChatService chatService;
 
     /**
      * Kullanıcıdan gelen mesajı AI modeline iletir ve yanıtı döndürür.
@@ -29,11 +34,10 @@ public class ChatController {
      * @return modelin ürettiği yanıtı içeren cevap gövdesi
      */
     @PostMapping("/chat")
-    public ChatResponse chat(@RequestBody ChatRequest request) {
-        if (request.message() == null || request.message().isBlank()) {
-            throw new IllegalArgumentException("Mesaj alanı boş olamaz.");
-        }
+    public ResponseEntity<ChatResponse> chat(@Valid @RequestBody ChatRequest request) {
+
         String reply = chatService.getChatReply(request.message());
-        return new ChatResponse(reply);
+
+        return ResponseEntity.ok(new ChatResponse(reply));
     }
 }

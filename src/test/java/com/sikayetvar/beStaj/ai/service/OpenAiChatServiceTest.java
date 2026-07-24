@@ -122,6 +122,28 @@ class OpenAiChatServiceTest {
                 .hasMessageContaining("boş yanıt");
     }
 
+    @Test
+    void nullMessageInChoice_throwsExceptionInsteadOfNpe() {
+        mockRequestChain();
+        when(responseSpec.body(OpenAiChatResponse.class)).thenReturn(
+                new OpenAiChatResponse(List.of(new OpenAiChoice(null))));
+
+        assertThatThrownBy(() -> service.getChatReply("Hello"))
+                .isInstanceOf(OpenAiIntegrationException.class)
+                .hasMessageContaining("mesaj içeriği boş");
+    }
+
+    @Test
+    void blankContentInMessage_throwsExceptionInsteadOfNpe() {
+        mockRequestChain();
+        when(responseSpec.body(OpenAiChatResponse.class)).thenReturn(
+                new OpenAiChatResponse(List.of(new OpenAiChoice(new OpenAiMessage("assistant", "   ")))));
+
+        assertThatThrownBy(() -> service.getChatReply("Hello"))
+                .isInstanceOf(OpenAiIntegrationException.class)
+                .hasMessageContaining("mesaj içeriği boş");
+    }
+
     private void mockRequestChain() {
         when(restClient.post()).thenReturn(requestBodyUriSpec);
         when(requestBodyUriSpec.uri(anyString())).thenReturn(requestBodySpec);
