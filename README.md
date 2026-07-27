@@ -39,3 +39,57 @@ curl -X POST http://localhost:8080/api/ai/chat \
 ```bash
 ./gradlew test
 ```
+
+## Spring Security & JWT Entegrasyonu
+
+Kullanıcı adı/şifre ile giriş yapıp JWT (Bearer Token) alınabilen, stateless authentication ve
+rol bazlı (ADMIN/USER) authorization akışı oluşturuldu. Şifreler BCrypt ile hash'lenir. Token
+doğrulaması kendi yazdığımız bir `OncePerRequestFilter` (JWT filtre yapısı) ile Spring Security
+filter zincirinde gerçekleştiriliyor. Register endpoint'i olmadığı için uygulama ilk açılışında
+`users` tablosu boşsa bir admin ve bir user hesabı otomatik seed ediliyor.
+
+Kod `com.sikayetvar.beStaj.auth` paketinde:
+- `entity` / `repository` – `User` entity'si, `Role` enum'ı (ADMIN, USER)
+- `dto` – giriş isteği/cevabı modelleri
+- `service` – `AuthService` ile login akışı
+- `security` – `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`, `CustomUserDetailsService`,
+  özel `AuthenticationEntryPoint`/`AccessDeniedHandler` (401/403 diğer hatalarla tutarlı
+  `ProblemDetail` formatında dönüyor)
+- `controller` – `/auth/login` endpoint'i
+- `exception` – giriş hatalarının yönetimi
+
+Yetki tablosu:
+
+| Endpoint | Yetki |
+|----------|-------|
+| GET /api/books/** | USER, ADMIN |
+| POST /api/books/** | ADMIN |
+| PUT /api/books/** | ADMIN |
+| DELETE /api/books/** | ADMIN |
+| /api/ai/** (diğer tüm endpoint'ler) | Giriş yapmış herhangi bir kullanıcı |
+
+### Çalıştırmadan önce
+
+`application.properties.example`'a `jwt.secret` (zorunlu, default yok) ve `jwt.expiration-ms`
+(opsiyonel, varsayılan 1 saat) eklendi.
+
+### Çalıştırma
+
+```bash
+curl -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "admin", "password": "admin123"}'
+```
+
+Dönen token ile korumalı endpoint'lere erişim:
+
+```bash
+curl http://localhost:8080/api/books \
+  -H "Authorization: Bearer <token>"
+```
+
+### Testler
+
+```bash
+./gradlew test
+```

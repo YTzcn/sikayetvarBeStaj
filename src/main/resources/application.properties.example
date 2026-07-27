@@ -10,3 +10,6 @@ openai.base-url=https://api.openai.com/v1
 openai.api-key=${OPENAI_API_KEY}
 openai.model=gpt-4o-mini
 openai.timeout-seconds=30
+
+jwt.secret=${JWT_SECRET}
+jwt.expiration-ms=${JWT_EXPIRATION_MS:3600000}
