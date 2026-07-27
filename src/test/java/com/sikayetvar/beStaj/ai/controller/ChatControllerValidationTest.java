@@ -1,7 +1,7 @@
 package com.sikayetvar.beStaj.ai.controller;
 
-import com.sikayetvar.beStaj.ai.exception.openai.AiExceptionHandler;
 import com.sikayetvar.beStaj.ai.service.AiChatService;
+import com.sikayetvar.beStaj.common.exception.CommonExceptionHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = ChatController.class)
-@Import(AiExceptionHandler.class)
+@Import(CommonExceptionHandler.class)
 class ChatControllerValidationTest {
 
     @Autowired

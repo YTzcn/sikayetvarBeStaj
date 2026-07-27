@@ -1,9 +1,12 @@
 package com.sikayetvar.beStaj.book.service;
 
+import com.sikayetvar.beStaj.ai.exception.openai.OpenAiIntegrationException;
+import com.sikayetvar.beStaj.ai.service.AiChatService;
 import com.sikayetvar.beStaj.book.dto.AuthorResponse;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
 import com.sikayetvar.beStaj.book.dto.B4BookUpdateRequest;
+import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 import com.sikayetvar.beStaj.book.entity.Author;
 import com.sikayetvar.beStaj.book.entity.Book;
 import com.sikayetvar.beStaj.book.exception.DuplicateIsbnException;
@@ -16,8 +19,10 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +30,7 @@ public class BookServiceImpl implements BookService {
 
     private final BookRepository bookRepository;
     private final AuthorRepository authorRepository;
+    private final AiChatService aiChatService;
 
     @Override
     @Transactional
@@ -107,6 +113,18 @@ public class BookServiceImpl implements BookService {
 
     @Override
     @Transactional
+    public BookTagsResponse getOrGenerateTags(Long id) {
+
+        Book book = findBookOrThrow(id);
+
+        if (book.getTags().isEmpty())
+            book.assignTags(parseTags(aiChatService.getChatReply(buildTagPrompt(book))));
+
+        return new BookTagsResponse(List.copyOf(book.getTags()));
+    }
+
+    @Override
+    @Transactional
     public BookResponse updateBook(Long id, B4BookUpdateRequest request) {
         Book book = findBookOrThrow(id);
         requireIsbnAvailable(request.getIsbn(), id);
@@ -149,5 +167,34 @@ public class BookServiceImpl implements BookService {
                 .map(author -> new AuthorResponse(author.getId(), author.getName()))
                 .toList();
         return new BookResponse(book.getId(), book.getTitle(), book.getIsbn(), book.getPublishedYear(), authors);
+    }
+
+    private String buildTagPrompt(Book book) {
+
+        String authorNames = book.getAuthors().stream()
+                .map(Author::getName)
+                .collect(Collectors.joining(", "));
+
+        return """
+                Aşağıdaki kitap bilgilerine göre tam olarak 3 anahtar kelime/etiket öner.
+                Yanıtı sadece virgülle ayrılmış 3 kelime olarak ver, başka açıklama ekleme.
+                Başlık: %s
+                Yazar(lar): %s
+                Yayın Yılı: %s
+                """.formatted(book.getTitle(), authorNames, book.getPublishedYear());
+    }
+
+    private List<String> parseTags(String reply) {
+
+        List<String> tags = Arrays.stream(reply.split(","))
+                .map(String::trim)
+                .filter(tag -> !tag.isBlank())
+                .limit(3)
+                .toList();
+
+        if (tags.size() != 3)
+            throw new OpenAiIntegrationException("OpenAI modelden 3 etiket üretilemedi.");
+
+        return tags;
     }
 }

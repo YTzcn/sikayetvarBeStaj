@@ -1,8 +1,11 @@
 package com.sikayetvar.beStaj.book.service;
 
+import com.sikayetvar.beStaj.ai.exception.openai.OpenAiIntegrationException;
+import com.sikayetvar.beStaj.ai.service.AiChatService;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
 import com.sikayetvar.beStaj.book.dto.B4BookUpdateRequest;
+import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 import com.sikayetvar.beStaj.book.entity.Author;
 import com.sikayetvar.beStaj.book.entity.Book;
 import com.sikayetvar.beStaj.book.exception.DuplicateIsbnException;
@@ -23,8 +26,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,11 +41,14 @@ class BookServiceImplTest {
     @Mock
     private AuthorRepository authorRepository;
 
+    @Mock
+    private AiChatService aiChatService;
+
     private BookServiceImpl bookService;
 
     @BeforeEach
     void setUp() {
-        bookService = new BookServiceImpl(bookRepository, authorRepository);
+        bookService = new BookServiceImpl(bookRepository, authorRepository, aiChatService);
     }
 
     @Test
@@ -203,6 +211,50 @@ class BookServiceImplTest {
 
         assertThatThrownBy(() -> bookService.getBookById(99L))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void getOrGenerateTags_generatesAndPersistsWhenBookHasNoTags() {
+        Book book = new Book("Simyacı", "978-0000000012", 1988);
+        book.addAuthor(new Author("Paulo Coelho"));
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(aiChatService.getChatReply(anyString())).thenReturn("macera, gizem, roman");
+
+        BookTagsResponse response = bookService.getOrGenerateTags(1L);
+
+        assertThat(response.tags()).containsExactly("macera", "gizem", "roman");
+        assertThat(book.getTags()).containsExactly("macera", "gizem", "roman");
+        verify(aiChatService).getChatReply(anyString());
+    }
+
+    @Test
+    void getOrGenerateTags_returnsExistingTagsWithoutCallingAiWhenAlreadyPresent() {
+        Book book = new Book("Simyacı", "978-0000000012", 1988);
+        book.assignTags(List.of("macera", "gizem", "roman"));
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+
+        BookTagsResponse response = bookService.getOrGenerateTags(1L);
+
+        assertThat(response.tags()).containsExactly("macera", "gizem", "roman");
+        verifyNoInteractions(aiChatService);
+    }
+
+    @Test
+    void getOrGenerateTags_throwsWhenBookNotFound() {
+        when(bookRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookService.getOrGenerateTags(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void getOrGenerateTags_throwsWhenAiReturnsWrongNumberOfTags() {
+        Book book = new Book("Simyacı", "978-0000000012", 1988);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(aiChatService.getChatReply(anyString())).thenReturn("macera, gizem");
+
+        assertThatThrownBy(() -> bookService.getOrGenerateTags(1L))
+                .isInstanceOf(OpenAiIntegrationException.class);
     }
 
     @Test

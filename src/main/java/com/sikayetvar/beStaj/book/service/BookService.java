@@ -3,6 +3,7 @@ package com.sikayetvar.beStaj.book.service;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
 import com.sikayetvar.beStaj.book.dto.B4BookUpdateRequest;
+import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 
 import java.util.List;
 
@@ -21,6 +22,8 @@ public interface BookService {
     List<BookResponse> findBooksPublishedAfter(Integer year);
 
     BookResponse getBookById(Long id);
+
+    BookTagsResponse getOrGenerateTags(Long id);
 
     BookResponse updateBook(Long id, B4BookUpdateRequest request);
 

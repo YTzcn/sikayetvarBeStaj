@@ -3,6 +3,7 @@ package com.sikayetvar.beStaj.book.controller;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
 import com.sikayetvar.beStaj.book.dto.B4BookUpdateRequest;
+import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 import com.sikayetvar.beStaj.book.service.BookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -119,6 +120,19 @@ public class BookController {
     @GetMapping("/{id}")
     public BookResponse getBook(@PathVariable Long id) {
         return bookService.getBookById(id);
+    }
+
+    /**
+     * B10: Verilen id değerine sahip kitap için AI ile 3 anahtar kelime/etiket önerisi üretir.
+     * İlk çağrıda üretilip kalıcı olarak kaydedilir, sonraki çağrılarda kayıtlı etiketler dönülür.
+     *
+     * @param id Etiketleri üretilecek/getirilecek kitabın id değeri
+     * @return Kitabın 3 etiketi
+     */
+    @GetMapping("/{id}/tags")
+    public BookTagsResponse getTags(@PathVariable Long id) {
+
+        return bookService.getOrGenerateTags(id);
     }
 
     /**

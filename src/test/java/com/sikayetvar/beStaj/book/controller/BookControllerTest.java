@@ -4,6 +4,7 @@ import com.sikayetvar.beStaj.book.dto.AuthorResponse;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
 import com.sikayetvar.beStaj.book.dto.B4BookUpdateRequest;
+import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 import com.sikayetvar.beStaj.book.service.BookService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -176,6 +177,16 @@ class BookControllerTest {
         when(bookService.getBookById(1L)).thenReturn(expected);
 
         BookResponse actual = controller.getBook(1L);
+
+        assertThat(actual).isEqualTo(expected);
+    }
+
+    @Test
+    void getTags_delegatesToServiceAndReturnsResponse() {
+        BookTagsResponse expected = new BookTagsResponse(List.of("macera", "gizem", "roman"));
+        when(bookService.getOrGenerateTags(1L)).thenReturn(expected);
+
+        BookTagsResponse actual = controller.getTags(1L);
 
         assertThat(actual).isEqualTo(expected);
     }
