@@ -81,6 +81,7 @@ public class Book {
     }
 
     public void assignTags(List<String> tags) {
-        this.tags = tags;
+        this.tags.clear();
+        this.tags.addAll(tags);
     }
 }

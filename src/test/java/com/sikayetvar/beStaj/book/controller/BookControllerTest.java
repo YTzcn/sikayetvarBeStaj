@@ -182,9 +182,20 @@ class BookControllerTest {
     }
 
     @Test
+    void generateTags_delegatesToServiceAndReturnsResponse() {
+        BookTagsResponse expected = new BookTagsResponse(List.of("macera", "gizem", "roman"));
+        when(bookService.generateTags(1L)).thenReturn(expected);
+
+        ResponseEntity<?> actual = controller.generateTags(1L);
+
+        assertThat(actual.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(actual.getBody()).isEqualTo(expected);
+    }
+
+    @Test
     void getTags_delegatesToServiceAndReturnsResponse() {
         BookTagsResponse expected = new BookTagsResponse(List.of("macera", "gizem", "roman"));
-        when(bookService.getOrGenerateTags(1L)).thenReturn(expected);
+        when(bookService.getTags(1L)).thenReturn(expected);
 
         BookTagsResponse actual = controller.getTags(1L);
 

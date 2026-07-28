@@ -23,7 +23,9 @@ public interface BookService {
 
     BookResponse getBookById(Long id);
 
-    BookTagsResponse getOrGenerateTags(Long id);
+    BookTagsResponse getTags(Long id);
+
+    BookTagsResponse generateTags(Long id);
 
     BookResponse updateBook(Long id, B4BookUpdateRequest request);
 

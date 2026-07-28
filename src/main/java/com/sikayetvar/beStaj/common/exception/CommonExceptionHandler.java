@@ -1,6 +1,7 @@
 package com.sikayetvar.beStaj.common.exception;
 
 import com.sikayetvar.beStaj.ai.exception.openai.OpenAiIntegrationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.validation.FieldError;
@@ -9,12 +10,15 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
+@Slf4j
 public class CommonExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleResourceNotFoundException(ResourceNotFoundException exception) {
+
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
         problemDetail.setTitle("Kayıt bulunamadı");
+
         return problemDetail;
     }
 
@@ -23,6 +27,7 @@ public class CommonExceptionHandler {
     @ExceptionHandler(OpenAiIntegrationException.class)
     public ProblemDetail handleOpenAiIntegrationException(OpenAiIntegrationException exception) {
 
+        log.error(exception.getMessage(), exception);
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, exception.getMessage());
         problemDetail.setTitle("OpenAI isteği başarısız oldu");
 

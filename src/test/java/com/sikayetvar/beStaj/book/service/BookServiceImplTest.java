@@ -1,6 +1,5 @@
 package com.sikayetvar.beStaj.book.service;
 
-import com.sikayetvar.beStaj.ai.exception.openai.OpenAiIntegrationException;
 import com.sikayetvar.beStaj.ai.service.AiChatService;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
@@ -9,6 +8,7 @@ import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 import com.sikayetvar.beStaj.book.entity.Author;
 import com.sikayetvar.beStaj.book.entity.Book;
 import com.sikayetvar.beStaj.book.exception.DuplicateIsbnException;
+import com.sikayetvar.beStaj.book.exception.TagParsingException;
 import com.sikayetvar.beStaj.book.repository.AuthorRepository;
 import com.sikayetvar.beStaj.book.repository.BookRepository;
 import com.sikayetvar.beStaj.common.exception.ResourceNotFoundException;
@@ -19,6 +19,9 @@ import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Optional;
@@ -44,11 +47,24 @@ class BookServiceImplTest {
     @Mock
     private AiChatService aiChatService;
 
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     private BookServiceImpl bookService;
 
     @BeforeEach
     void setUp() {
-        bookService = new BookServiceImpl(bookRepository, authorRepository, aiChatService);
+        bookService = new BookServiceImpl(bookRepository, authorRepository, aiChatService, transactionTemplate, objectMapper);
+    }
+
+    private void stubTransactionTemplateToRunCallback() {
+        when(transactionTemplate.execute(ArgumentMatchers.<TransactionCallback<BookTagsResponse>>any()))
+                .thenAnswer(invocation -> {
+                    TransactionCallback<BookTagsResponse> callback = invocation.getArgument(0);
+                    return callback.doInTransaction(null);
+                });
     }
 
     @Test
@@ -214,13 +230,45 @@ class BookServiceImplTest {
     }
 
     @Test
-    void getOrGenerateTags_generatesAndPersistsWhenBookHasNoTags() {
+    void getTags_returnsPersistedTags() {
+        Book book = new Book("Simyacı", "978-0000000012", 1988);
+        book.assignTags(List.of("macera", "gizem", "roman"));
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+
+        BookTagsResponse response = bookService.getTags(1L);
+
+        assertThat(response.tags()).containsExactly("macera", "gizem", "roman");
+        verifyNoInteractions(aiChatService);
+    }
+
+    @Test
+    void getTags_returnsEmptyListWhenNeverGenerated() {
+        Book book = new Book("Simyacı", "978-0000000012", 1988);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+
+        BookTagsResponse response = bookService.getTags(1L);
+
+        assertThat(response.tags()).isEmpty();
+    }
+
+    @Test
+    void getTags_throwsWhenBookNotFound() {
+        when(bookRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> bookService.getTags(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void generateTags_generatesAndPersistsWhenBookHasNoTags() {
         Book book = new Book("Simyacı", "978-0000000012", 1988);
         book.addAuthor(new Author("Paulo Coelho"));
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
-        when(aiChatService.getChatReply(anyString())).thenReturn("macera, gizem, roman");
+        when(aiChatService.getChatReply(anyString()))
+                .thenReturn("{\"tags\":[\"macera\",\"gizem\",\"roman\"]}");
+        stubTransactionTemplateToRunCallback();
 
-        BookTagsResponse response = bookService.getOrGenerateTags(1L);
+        BookTagsResponse response = bookService.generateTags(1L);
 
         assertThat(response.tags()).containsExactly("macera", "gizem", "roman");
         assertThat(book.getTags()).containsExactly("macera", "gizem", "roman");
@@ -228,33 +276,43 @@ class BookServiceImplTest {
     }
 
     @Test
-    void getOrGenerateTags_returnsExistingTagsWithoutCallingAiWhenAlreadyPresent() {
+    void generateTags_returnsExistingTagsWithoutCallingAiWhenAlreadyPresent() {
         Book book = new Book("Simyacı", "978-0000000012", 1988);
         book.assignTags(List.of("macera", "gizem", "roman"));
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
 
-        BookTagsResponse response = bookService.getOrGenerateTags(1L);
+        BookTagsResponse response = bookService.generateTags(1L);
 
         assertThat(response.tags()).containsExactly("macera", "gizem", "roman");
         verifyNoInteractions(aiChatService);
     }
 
     @Test
-    void getOrGenerateTags_throwsWhenBookNotFound() {
+    void generateTags_throwsWhenBookNotFound() {
         when(bookRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> bookService.getOrGenerateTags(99L))
+        assertThatThrownBy(() -> bookService.generateTags(99L))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 
     @Test
-    void getOrGenerateTags_throwsWhenAiReturnsWrongNumberOfTags() {
+    void generateTags_throwsTagParsingExceptionWhenAiReturnsWrongNumberOfTags() {
         Book book = new Book("Simyacı", "978-0000000012", 1988);
         when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
-        when(aiChatService.getChatReply(anyString())).thenReturn("macera, gizem");
+        when(aiChatService.getChatReply(anyString())).thenReturn("{\"tags\":[\"macera\",\"gizem\"]}");
 
-        assertThatThrownBy(() -> bookService.getOrGenerateTags(1L))
-                .isInstanceOf(OpenAiIntegrationException.class);
+        assertThatThrownBy(() -> bookService.generateTags(1L))
+                .isInstanceOf(TagParsingException.class);
+    }
+
+    @Test
+    void generateTags_throwsTagParsingExceptionWhenAiReturnsInvalidJson() {
+        Book book = new Book("Simyacı", "978-0000000012", 1988);
+        when(bookRepository.findById(1L)).thenReturn(Optional.of(book));
+        when(aiChatService.getChatReply(anyString())).thenReturn("macera, gizem, roman");
+
+        assertThatThrownBy(() -> bookService.generateTags(1L))
+                .isInstanceOf(TagParsingException.class);
     }
 
     @Test
