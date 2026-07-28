@@ -22,6 +22,12 @@ public class JwtService {
 
     private final JwtProperties properties;
 
+    /**
+     * Verilen kullanıcı için, rolünü claim olarak taşıyan imzalı bir JWT üretir.
+     *
+     * @param userDetails Token'ı üretilecek kimlik doğrulanmış kullanıcı
+     * @return İmzalanmış, süresi belirlenmiş JWT
+     */
     public String generateToken(UserDetails userDetails) {
 
         Date now = new Date();
@@ -40,6 +46,14 @@ public class JwtService {
         return parseClaims(token).getSubject();
     }
 
+    /**
+     * Token'ın imzasının/formatının geçerli olup olmadığını ve içindeki kullanıcı adının
+     * verilen kullanıcıyla eşleşip eşleşmediğini kontrol eder.
+     *
+     * @param token       Doğrulanacak JWT
+     * @param userDetails Token'ın ait olması beklenen kullanıcı
+     * @return Token geçerli ve kullanıcıya aitse true, aksi halde false
+     */
     public boolean isTokenValid(String token, UserDetails userDetails) {
 
         try {

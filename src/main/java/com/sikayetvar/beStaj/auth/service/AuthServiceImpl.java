@@ -18,6 +18,12 @@ public class AuthServiceImpl implements AuthService {
     private final CustomUserDetailsService userDetailsService;
     private final JwtService jwtService;
 
+    /**
+     * Verilen kullanıcı adı/şifreyi doğrular ve başarılıysa bir JWT üretir.
+     *
+     * @param request Giriş yapılacak kullanıcı adı ve şifre
+     * @return Üretilen JWT'yi içeren yanıt
+     */
     @Override
     public LoginResponse login(LoginRequest request) {
 
