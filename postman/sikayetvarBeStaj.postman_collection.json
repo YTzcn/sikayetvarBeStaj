@@ -1,0 +1,396 @@
+{
+	"info": {
+		"name": "sikayetvarBeStaj",
+		"description": "beStaj backend (Book + AI + Auth modülleri) için manuel/otomatik test koleksiyonu.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{ "key": "baseUrl", "value": "https://darwin.yahyatzcn.com" },
+		{ "key": "adminToken", "value": "" },
+		{ "key": "userToken", "value": "" },
+		{ "key": "bookId", "value": "" }
+	],
+	"item": [
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login - Admin",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));",
+									"const body = pm.response.json();",
+									"pm.collectionVariables.set('adminToken', body.token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"username\":\"admin\",\"password\":\"admin123\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+					}
+				},
+				{
+					"name": "Login - User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('status 200', () => pm.response.to.have.status(200));",
+									"const body = pm.response.json();",
+									"pm.collectionVariables.set('userToken', body.token);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"username\":\"user\",\"password\":\"user123\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+					}
+				},
+				{
+					"name": "Login - Yanlış şifre (401 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": { "mode": "raw", "raw": "{\"username\":\"admin\",\"password\":\"yanlis\"}" },
+						"url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+					}
+				},
+				{
+					"name": "Login - Boş username (400 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": { "mode": "raw", "raw": "{\"username\":\"\",\"password\":\"x\"}" },
+						"url": { "raw": "{{baseUrl}}/auth/login", "host": ["{{baseUrl}}"], "path": ["auth", "login"] }
+					}
+				}
+			]
+		},
+		{
+			"name": "Books",
+			"item": [
+				{
+					"name": "Token yok - GET /api/books (401 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"url": { "raw": "{{baseUrl}}/api/books", "host": ["{{baseUrl}}"], "path": ["api", "books"] }
+					}
+				},
+				{
+					"name": "USER ile POST /api/books (403 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 403', () => pm.response.to.have.status(403));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"title\":\"Test Kitap\",\"isbn\":\"9780000000001\",\"publishedYear\":2024,\"authorNames\":[\"Test Yazar\"]}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books", "host": ["{{baseUrl}}"], "path": ["api", "books"] }
+					}
+				},
+				{
+					"name": "ADMIN ile POST /api/books (201 beklenir)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('status 201', () => pm.response.to.have.status(201));",
+									"const body = pm.response.json();",
+									"pm.collectionVariables.set('bookId', body.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{adminToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"title\":\"Test Kitap\",\"isbn\":\"9780000000001\",\"publishedYear\":2024,\"authorNames\":[\"Test Yazar\"]}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books", "host": ["{{baseUrl}}"], "path": ["api", "books"] }
+					}
+				},
+				{
+					"name": "Aynı ISBN ile tekrar POST (409 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{adminToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"title\":\"Başka\",\"isbn\":\"9780000000001\",\"publishedYear\":2024,\"authorNames\":[\"Y\"]}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books", "host": ["{{baseUrl}}"], "path": ["api", "books"] }
+					}
+				},
+				{
+					"name": "GET /api/books (200/204)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books", "host": ["{{baseUrl}}"], "path": ["api", "books"] }
+					}
+				},
+				{
+					"name": "GET /api/books/{{bookId}} (200 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}"] }
+					}
+				},
+				{
+					"name": "GET /api/books/999999 (404 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 404', () => pm.response.to.have.status(404));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/999999", "host": ["{{baseUrl}}"], "path": ["api", "books", "999999"] }
+					}
+				},
+				{
+					"name": "GET /api/books/search?title= (kısmi eşleşme)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/books/search?title=Test",
+							"host": ["{{baseUrl}}"], "path": ["api", "books", "search"],
+							"query": [{ "key": "title", "value": "Test" }]
+						}
+					}
+				},
+				{
+					"name": "GET /api/books/search/author?name= (tam eşleşme)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/books/search/author?name=Test Yazar",
+							"host": ["{{baseUrl}}"], "path": ["api", "books", "search", "author"],
+							"query": [{ "key": "name", "value": "Test Yazar" }]
+						}
+					}
+				},
+				{
+					"name": "GET /api/books/filter (çoklu parametre)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/books/filter?title=Test&publishedYear=2024",
+							"host": ["{{baseUrl}}"], "path": ["api", "books", "filter"],
+							"query": [
+								{ "key": "title", "value": "Test" },
+								{ "key": "publishedYear", "value": "2024" }
+							]
+						}
+					}
+				},
+				{
+					"name": "GET /api/books/search/published-after?year=",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/books/search/published-after?year=2000",
+							"host": ["{{baseUrl}}"], "path": ["api", "books", "search", "published-after"],
+							"query": [{ "key": "year", "value": "2000" }]
+						}
+					}
+				},
+				{
+					"name": "USER ile PUT /api/books/{{bookId}} (403 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 403', () => pm.response.to.have.status(403));"] } }
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"title\":\"Güncel\",\"isbn\":\"9780000000001\",\"publishedYear\":2025,\"authorNames\":[\"Test Yazar\"]}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}"] }
+					}
+				},
+				{
+					"name": "ADMIN ile PUT /api/books/{{bookId}} (200 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{adminToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"title\":\"Güncel Kitap\",\"isbn\":\"9780000000001\",\"publishedYear\":2025,\"authorNames\":[\"Test Yazar\"]}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}"] }
+					}
+				},
+				{
+					"name": "USER ile DELETE /api/books/{{bookId}} (403 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 403', () => pm.response.to.have.status(403));"] } }
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}"] }
+					}
+				},
+				{
+					"name": "ADMIN ile DELETE /api/books/{{bookId}} (204 beklenir, soft delete)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 204', () => pm.response.to.have.status(204));"] } }
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}"] }
+					}
+				},
+				{
+					"name": "Silinen kitabı tekrar GET (404 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 404', () => pm.response.to.have.status(404));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}"] }
+					}
+				}
+			]
+		},
+		{
+			"name": "Book Tags (sadece etiket önerisi özelliği merge olunca çalışır)",
+			"item": [
+				{
+					"name": "USER ile POST /api/books/{{bookId}}/tags (403 beklenir)",
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/tags", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "tags"] }
+					}
+				},
+				{
+					"name": "ADMIN ile POST /api/books/{{bookId}}/tags (üretir ve kaydeder)",
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/tags", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "tags"] }
+					}
+				},
+				{
+					"name": "GET /api/books/{{bookId}}/tags (sadece okur)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/tags", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "tags"] }
+					}
+				}
+			]
+		},
+		{
+			"name": "AI Chat",
+			"item": [
+				{
+					"name": "Token yok - POST /api/ai/chat (401 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"body": { "mode": "raw", "raw": "{\"message\":\"merhaba\"}" },
+						"url": { "raw": "{{baseUrl}}/api/ai/chat", "host": ["{{baseUrl}}"], "path": ["api", "ai", "chat"] }
+					}
+				},
+				{
+					"name": "USER ile POST /api/ai/chat (200 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": { "mode": "raw", "raw": "{\"message\":\"tek kelimeyle merhaba de\"}" },
+						"url": { "raw": "{{baseUrl}}/api/ai/chat", "host": ["{{baseUrl}}"], "path": ["api", "ai", "chat"] }
+					}
+				},
+				{
+					"name": "Boş mesaj - POST /api/ai/chat (400 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": { "mode": "raw", "raw": "{\"message\":\"   \"}" },
+						"url": { "raw": "{{baseUrl}}/api/ai/chat", "host": ["{{baseUrl}}"], "path": ["api", "ai", "chat"] }
+					}
+				}
+			]
+		}
+	]
+}
