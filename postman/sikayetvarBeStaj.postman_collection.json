@@ -8,7 +8,8 @@
 		{ "key": "baseUrl", "value": "https://darwin.yahyatzcn.com" },
 		{ "key": "adminToken", "value": "" },
 		{ "key": "userToken", "value": "" },
-		{ "key": "bookId", "value": "" }
+		{ "key": "bookId", "value": "" },
+		{ "key": "reviewId", "value": "" }
 	],
 	"item": [
 		{
@@ -341,6 +342,132 @@
 						"method": "GET",
 						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
 						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/tags", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "tags"] }
+					}
+				}
+			]
+		},
+		{
+			"name": "Reviews",
+			"item": [
+				{
+					"name": "USER ile POST /api/books/{{bookId}}/reviews (201 beklenir)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test('status 201', () => pm.response.to.have.status(201));",
+									"const body = pm.response.json();",
+									"pm.collectionVariables.set('reviewId', body.id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"rating\":5,\"comment\":\"Harika bir kitap\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/reviews", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "reviews"] }
+					}
+				},
+				{
+					"name": "Aynı USER tekrar POST (409 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"rating\":4,\"comment\":\"Tekrar yorum\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/reviews", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "reviews"] }
+					}
+				},
+				{
+					"name": "ADMIN ile POST /api/books/{{bookId}}/reviews (201 beklenir, farklı kullanıcı)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{adminToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"rating\":3,\"comment\":\"Fena değil\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/reviews", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "reviews"] }
+					}
+				},
+				{
+					"name": "GET /api/books/{{bookId}}/reviews (ortalama puan ile)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/reviews", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "reviews"] }
+					}
+				},
+				{
+					"name": "Başkasının yorumuna ADMIN token'ıyla PUT (403 beklenir, sahiplik kontrolü)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 403', () => pm.response.to.have.status(403));"] } }
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{adminToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"rating\":1,\"comment\":\"Başkasının yorumunu değiştirmeye çalışıyorum\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/reviews/{{reviewId}}", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "{{reviewId}}"] }
+					}
+				},
+				{
+					"name": "USER kendi yorumunu PUT (200 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{ "key": "Authorization", "value": "Bearer {{userToken}}" },
+							{ "key": "Content-Type", "value": "application/json" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\"rating\":4,\"comment\":\"Fikrim değişti, gayet iyiymiş\"}"
+						},
+						"url": { "raw": "{{baseUrl}}/api/reviews/{{reviewId}}", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "{{reviewId}}"] }
+					}
+				},
+				{
+					"name": "USER kendi yorumunu DELETE (204 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 204', () => pm.response.to.have.status(204));"] } }
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/reviews/{{reviewId}}", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "{{reviewId}}"] }
 					}
 				}
 			]
