@@ -16,6 +16,7 @@ public class BookRepositoryImpl implements BookRepositoryCustom {
 
     @Override
     public List<Book> findBooksPublishedAfter(Integer year) {
+
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         CriteriaQuery<Book> query = cb.createQuery(Book.class);
         Root<Book> book = query.from(Book.class);

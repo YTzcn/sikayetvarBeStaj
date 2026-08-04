@@ -3,6 +3,7 @@ package com.sikayetvar.beStaj.book.controller;
 import com.sikayetvar.beStaj.book.dto.B1BookCreateRequest;
 import com.sikayetvar.beStaj.book.dto.BookResponse;
 import com.sikayetvar.beStaj.book.dto.B4BookUpdateRequest;
+import com.sikayetvar.beStaj.book.dto.BookTagsResponse;
 import com.sikayetvar.beStaj.book.service.BookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +37,9 @@ public class BookController {
      */
     @PostMapping
     public ResponseEntity<BookResponse> createBook(@Valid @RequestBody B1BookCreateRequest request) {
+
         BookResponse created = bookService.createBook(request);
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .header("BookId", created.id().toString())
                 .body(created);
@@ -49,7 +52,9 @@ public class BookController {
      */
     @GetMapping
     public ResponseEntity<List<BookResponse>> listBooks() {
+
         List<BookResponse> books = bookService.listBooks();
+
         return books.isEmpty() ? ResponseEntity.noContent().build() : ResponseEntity.ok(books);
     }
 
@@ -61,7 +66,9 @@ public class BookController {
      */
     @GetMapping("/search")
     public ResponseEntity<List<BookResponse>> searchBooks(@RequestParam String title) {
+
         List<BookResponse> books = bookService.searchBooksByTitle(title);
+
         return books.isEmpty() ? ResponseEntity.noContent().build() : ResponseEntity.ok(books);
     }
 
@@ -73,7 +80,9 @@ public class BookController {
      */
     @GetMapping("/search/author")
     public ResponseEntity<List<BookResponse>> searchBooksByAuthor(@RequestParam String name) {
+
         List<BookResponse> books = bookService.searchBooksByAuthor(name);
+
         return books.isEmpty() ? ResponseEntity.noContent().build() : ResponseEntity.ok(books);
     }
 
@@ -94,7 +103,9 @@ public class BookController {
             @RequestParam(required = false) String isbn,
             @RequestParam(required = false) Integer publishedYear,
             @RequestParam(required = false) String authorName) {
+
         List<BookResponse> books = bookService.filterBooks(id, title, isbn, publishedYear, authorName);
+
         return books.isEmpty() ? ResponseEntity.noContent().build() : ResponseEntity.ok(books);
     }
 
@@ -106,7 +117,9 @@ public class BookController {
      */
     @GetMapping("/search/published-after")
     public ResponseEntity<List<BookResponse>> booksPublishedAfter(@RequestParam Integer year) {
+
         List<BookResponse> books = bookService.findBooksPublishedAfter(year);
+
         return books.isEmpty() ? ResponseEntity.noContent().build() : ResponseEntity.ok(books);
     }
 
@@ -119,6 +132,31 @@ public class BookController {
     @GetMapping("/{id}")
     public BookResponse getBook(@PathVariable Long id) {
         return bookService.getBookById(id);
+    }
+
+    /**
+     * B10: Verilen id değerine sahip kitap için AI ile 3 anahtar kelime/etiket önerisi üretir ve kaydeder.
+     * Daha önce üretilmişse tekrar AI'a gitmeden mevcut etiketleri döner.
+     *
+     * @param id Etiketleri üretilecek kitabın id değeri
+     * @return Kitabın 3 etiketi
+     */
+    @PostMapping("/{id}/tags")
+    public ResponseEntity<?> generateTags(@PathVariable Long id) {
+
+        return ResponseEntity.ok(bookService.generateTags(id));
+    }
+
+    /**
+     * B11: Verilen id değerine sahip kitabın kayıtlı etiketlerini döner.
+     *
+     * @param id Etiketleri getirilecek kitabın id değeri
+     * @return Kitabın kayıtlı etiketleri
+     */
+    @GetMapping("/{id}/tags")
+    public BookTagsResponse getTags(@PathVariable Long id) {
+
+        return bookService.getTags(id);
     }
 
     /**
