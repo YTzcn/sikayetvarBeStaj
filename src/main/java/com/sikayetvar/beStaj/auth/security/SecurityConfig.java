@@ -46,8 +46,13 @@ public class SecurityConfig {
                         // devreye girip gerçek 404 yerine yanıltıcı bir 401 dönüyor
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/books/**").hasAnyRole("USER", "ADMIN")
+                        // Favori ekleme/çıkarma USER'a da açık olmalı, bu yüzden genel POST/DELETE
+                        // /api/books/** (ADMIN-only) kurallarının önüne, daha spesifik kurallar olarak
+                        // eklenir - Spring Security ilk eşleşen requestMatchers kuralını uygular
+                        .requestMatchers(HttpMethod.POST, "/api/books/*/favorites").hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/books/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/books/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/books/*/favorites").hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/books/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
