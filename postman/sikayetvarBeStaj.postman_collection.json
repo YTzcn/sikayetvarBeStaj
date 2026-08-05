@@ -473,6 +473,66 @@
 			]
 		},
 		{
+			"name": "Favorites",
+			"item": [
+				{
+					"name": "USER ile POST /api/books/{{bookId}}/favorites (201 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/favorites", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "favorites"] }
+					}
+				},
+				{
+					"name": "Aynı USER tekrar POST (409 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/favorites", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "favorites"] }
+					}
+				},
+				{
+					"name": "GET /api/favorites (kitap listede görünür)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/favorites", "host": ["{{baseUrl}}"], "path": ["api", "favorites"] }
+					}
+				},
+				{
+					"name": "USER ile DELETE /api/books/{{bookId}}/favorites (204 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 204', () => pm.response.to.have.status(204));"] } }
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/favorites", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "favorites"] }
+					}
+				},
+				{
+					"name": "Aynı kitabı tekrar favoriye ekle (201 beklenir, restore senaryosu)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 201', () => pm.response.to.have.status(201));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/books/{{bookId}}/favorites", "host": ["{{baseUrl}}"], "path": ["api", "books", "{{bookId}}", "favorites"] }
+					}
+				}
+			]
+		},
+		{
 			"name": "AI Chat",
 			"item": [
 				{
