@@ -533,6 +533,32 @@
 			]
 		},
 		{
+			"name": "Recommendations",
+			"item": [
+				{
+					"name": "GET /api/recommendations (kullanıcı favori/puan verdikten sonra 200 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200 veya 204', () => [200, 204].includes(pm.response.code));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/recommendations", "host": ["{{baseUrl}}"], "path": ["api", "recommendations"] }
+					}
+				},
+				{
+					"name": "Token yok - GET /api/recommendations (401 beklenir)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"url": { "raw": "{{baseUrl}}/api/recommendations", "host": ["{{baseUrl}}"], "path": ["api", "recommendations"] }
+					}
+				}
+			]
+		},
+		{
 			"name": "AI Chat",
 			"item": [
 				{

@@ -18,4 +18,12 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     @Query("SELECT AVG(r.rating) FROM Review r WHERE r.book.id = :bookId")
     Double averageRatingForBook(@Param("bookId") Long bookId);
+
+    @Query("SELECT r.user.id FROM Review r WHERE r.book.id = :bookId AND r.rating >= :minRating")
+    List<Long> findUserIdsByBookIdAndRatingGreaterThanEqual(
+            @Param("bookId") Long bookId, @Param("minRating") int minRating);
+
+    @Query("SELECT r.book.id FROM Review r WHERE r.user.id = :userId AND r.rating >= :minRating")
+    List<Long> findBookIdsByUserIdAndRatingGreaterThanEqual(
+            @Param("userId") Long userId, @Param("minRating") int minRating);
 }

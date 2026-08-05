@@ -18,4 +18,10 @@ public interface FavoriteRepository extends JpaRepository<Favorite, Long> {
     // findByAuthorNameNative ile aynı gerekçe), bu yüzden soft-silinmiş favoriyi de görebiliyoruz
     @Query(value = "SELECT * FROM favorites WHERE book_id = :bookId AND user_id = :userId", nativeQuery = true)
     Optional<Favorite> findAnyByBookIdAndUserIdNative(@Param("bookId") Long bookId, @Param("userId") Long userId);
+
+    @Query("SELECT f.user.id FROM Favorite f WHERE f.book.id = :bookId")
+    List<Long> findUserIdsByBookId(@Param("bookId") Long bookId);
+
+    @Query("SELECT f.book.id FROM Favorite f WHERE f.user.id = :userId")
+    List<Long> findBookIdsByUserId(@Param("userId") Long userId);
 }
