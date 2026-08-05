@@ -98,6 +98,39 @@ class RecommendationServiceImplTest {
     }
 
     @Test
+    void getRecommendationsForUser_countsOverlappingSignalUserOnlyOnce() {
+        User user = withId(new User("ahmet", "hash", Role.USER), 1L);
+        Book bookA = withId(new Book("Kitap A", "isbn-a", 2000), 1L);
+        Book bookB = withId(new Book("Kitap B", "isbn-b", 2001), 2L);
+        Book bookC = withId(new Book("Kitap C", "isbn-c", 2002), 3L);
+
+        when(userRepository.findByUsername("ahmet")).thenReturn(Optional.of(user));
+        // Biz hem A hem B'yi beğeniyoruz
+        when(favoriteRepository.findBookIdsByUserId(1L)).thenReturn(List.of(1L, 2L));
+        when(reviewRepository.findBookIdsByUserIdAndRatingGreaterThanEqual(1L, 4)).thenReturn(List.of());
+
+        // Zeynep (id=2) hem A'yı hem B'yi de beğenmiş - iki kitabımızda da "signal user" olarak çıkıyor,
+        // ama tek kişi olduğu için katkısı sadece bir kez sayılmalı (6.0 değil, 3.0)
+        when(favoriteRepository.findUserIdsByBookId(1L)).thenReturn(List.of(2L));
+        when(favoriteRepository.findUserIdsByBookId(2L)).thenReturn(List.of(2L));
+        when(reviewRepository.findUserIdsByBookIdAndRatingGreaterThanEqual(1L, 4)).thenReturn(List.of());
+        when(reviewRepository.findUserIdsByBookIdAndRatingGreaterThanEqual(2L, 4)).thenReturn(List.of());
+
+        when(favoriteRepository.findBookIdsByUserId(2L)).thenReturn(List.of(1L, 2L, 3L));
+        when(reviewRepository.findBookIdsByUserIdAndRatingGreaterThanEqual(2L, 4)).thenReturn(List.of());
+
+        when(bookRepository.findAllById(any())).thenReturn(List.of(bookA, bookB));
+        when(bookRepository.findAll()).thenReturn(List.of(bookA, bookB, bookC));
+        when(bookRepository.findById(3L)).thenReturn(Optional.of(bookC));
+
+        List<RecommendedBookResponse> result = recommendationService.getRecommendationsForUser("ahmet");
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().book().id()).isEqualTo(3L);
+        assertThat(result.getFirst().score()).isEqualTo(3.0);
+    }
+
+    @Test
     void getRecommendationsForUser_recommendsBookWithSharedAuthor() {
         User user = withId(new User("ahmet", "hash", Role.USER), 1L);
         Author sharedAuthor = withId(new Author("Ortak Yazar"), 10L);

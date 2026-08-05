@@ -71,17 +71,20 @@ public class RecommendationServiceImpl implements RecommendationService {
 
     private void addCollaborativeScores(Set<Long> likedBookIds, Map<Long, Double> scores) {
 
+        // Önce TÜM beğenilen kitapların "kim beğenmiş" listeleri birleştirilir (union, dedup) - aksi halde
+        // birden fazla kitabımızı paylaşan aynı kişi birden fazla kez sayılır ve gereksiz yere ağırlık kazanır
+        Set<Long> signalUserIds = new HashSet<>();
         for (Long likedBookId : likedBookIds) {
-            Set<Long> signalUserIds = new HashSet<>(favoriteRepository.findUserIdsByBookId(likedBookId));
+            signalUserIds.addAll(favoriteRepository.findUserIdsByBookId(likedBookId));
             signalUserIds.addAll(
                     reviewRepository.findUserIdsByBookIdAndRatingGreaterThanEqual(likedBookId, MIN_RATING));
+        }
 
-            for (Long signalUserId : signalUserIds) {
-                for (Long candidateId : likedBookIdsOf(signalUserId)) {
-                    if (likedBookIds.contains(candidateId))
-                        continue;
-                    scores.merge(candidateId, CO_OCCURRENCE_WEIGHT, Double::sum);
-                }
+        for (Long signalUserId : signalUserIds) {
+            for (Long candidateId : likedBookIdsOf(signalUserId)) {
+                if (likedBookIds.contains(candidateId))
+                    continue;
+                scores.merge(candidateId, CO_OCCURRENCE_WEIGHT, Double::sum);
             }
         }
     }
