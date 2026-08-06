@@ -12,6 +12,8 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     List<Review> findByBookIdOrderByCreatedAtDesc(Long bookId);
 
+    List<Review> findByUserIdOrderByCreatedAtDesc(Long userId);
+
     Optional<Review> findByBookIdAndUserId(Long bookId, Long userId);
 
     long countByBookId(Long bookId);
