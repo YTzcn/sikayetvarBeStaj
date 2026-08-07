@@ -126,3 +126,36 @@ curl http://localhost:8080/api/books/{id}/tags
 ```bash
 ./gradlew test
 ```
+
+## Yorum Duygu Analizi (AI)
+
+Bir değerlendirmenin (Review) yorum metnine göre AI ile duygu (`POSITIVE`/`NEUTRAL`/`NEGATIVE`) ve en
+fazla 120 karakterlik Türkçe bir özet üretiliyor. Kitap etiket önerisiyle birebir aynı desen: üretim ve
+okuma ayrı endpoint'lere bölündü, `POST` analiz edip kalıcı olarak kaydediyor (daha önce analiz
+edilmişse tekrar AI'a gitmeden mevcut sonucu dönüyor), `GET` ise sadece kayıtlı sonucu okuyor, hiçbir
+zaman AI'a gitmiyor.
+
+Kod `com.sikayetvar.beStaj.review` paketinde, mevcut `ReviewService`/`ReviewController` üzerine
+eklendi. Bu özellik için `ai` paketindeki `AiChatService`'e, sistem talimatını (`role=system`) ve
+analiz edilecek yorum metnini (`role=user`) ayrı mesajlar olarak gönderen yeni bir overload eklendi
+(mevcut tek mesajlı `getChatReply`e dokunulmadı, geriye dönük uyumlu bir ek). AI çağrısı
+`@Transactional` dışında yapılıyor, sadece veritabanı yazımı transaction içinde. Yorum metni boşsa
+(rating-only bir değerlendirme) AI'a hiç gidilmeden `400` dönülüyor; AI'dan gelen yanıt beklenen JSON
+formatında değilse veya geçersiz bir duygu değeri/120 karakterden uzun özet içeriyorsa Review modülüne
+özel `SentimentParsingException` ile `500` dönülüyor.
+
+### Çalıştırma
+
+```bash
+curl -X POST http://localhost:8080/api/reviews/{id}/sentiment
+```
+
+```bash
+curl http://localhost:8080/api/reviews/{id}/sentiment
+```
+
+### Testler
+
+```bash
+./gradlew test
+```
