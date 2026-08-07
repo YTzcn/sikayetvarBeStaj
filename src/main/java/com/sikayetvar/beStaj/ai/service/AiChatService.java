@@ -15,4 +15,15 @@ public interface AiChatService {
      * @return modelin ürettiği yanıt metni
      */
     String getChatReply(String userMessage);
+
+    /**
+     * Sistem talimatını ve kullanıcı mesajını ayrı rollerde AI modeline iletir ve üretilen yanıtı döndürür.
+     * Talimat (ör. beklenen yanıt formatı) ile analiz edilecek içeriğin (ör. bir kullanıcı yorumu) karışmaması
+     * gereken durumlarda kullanılır.
+     *
+     * @param systemPrompt modele verilecek sistem talimatı
+     * @param userMessage  analiz edilecek/işlenecek asıl içerik
+     * @return modelin ürettiği yanıt metni
+     */
+    String getChatReply(String systemPrompt, String userMessage);
 }

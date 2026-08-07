@@ -1,5 +1,6 @@
 package com.sikayetvar.beStaj.review.service;
 
+import com.sikayetvar.beStaj.ai.service.AiChatService;
 import com.sikayetvar.beStaj.auth.entity.Role;
 import com.sikayetvar.beStaj.auth.entity.User;
 import com.sikayetvar.beStaj.auth.repository.UserRepository;
@@ -10,15 +11,23 @@ import com.sikayetvar.beStaj.review.dto.BookReviewsResponse;
 import com.sikayetvar.beStaj.review.dto.ReviewCreateRequest;
 import com.sikayetvar.beStaj.review.dto.ReviewResponse;
 import com.sikayetvar.beStaj.review.dto.ReviewUpdateRequest;
+import com.sikayetvar.beStaj.review.dto.SentimentResponse;
 import com.sikayetvar.beStaj.review.entity.Review;
+import com.sikayetvar.beStaj.review.entity.Sentiment;
 import com.sikayetvar.beStaj.review.exception.DuplicateReviewException;
+import com.sikayetvar.beStaj.review.exception.EmptyReviewCommentException;
+import com.sikayetvar.beStaj.review.exception.SentimentParsingException;
 import com.sikayetvar.beStaj.review.repository.ReviewRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Optional;
@@ -26,8 +35,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,11 +53,28 @@ class ReviewServiceImplTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private AiChatService aiChatService;
+
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
     private ReviewServiceImpl reviewService;
 
     @BeforeEach
     void setUp() {
-        reviewService = new ReviewServiceImpl(reviewRepository, bookRepository, userRepository);
+        reviewService = new ReviewServiceImpl(
+                reviewRepository, bookRepository, userRepository, aiChatService, transactionTemplate, objectMapper);
+    }
+
+    private void stubTransactionTemplateToRunCallback() {
+        when(transactionTemplate.execute(ArgumentMatchers.<TransactionCallback<SentimentResponse>>any()))
+                .thenAnswer(invocation -> {
+                    TransactionCallback<SentimentResponse> callback = invocation.getArgument(0);
+                    return callback.doInTransaction(null);
+                });
     }
 
     @Test
@@ -218,5 +246,135 @@ class ReviewServiceImplTest {
 
         assertThatThrownBy(() -> reviewService.deleteReview(99L, "ahmet", false))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void analyzeSentiment_generatesAndPersistsWhenNotYetAnalyzed() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap, çok beğendim");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+        when(aiChatService.getChatReply(anyString(), anyString()))
+                .thenReturn("{\"sentiment\":\"POSITIVE\",\"summary\":\"Okuyucu kitabı çok beğenmiş.\"}");
+        stubTransactionTemplateToRunCallback();
+
+        SentimentResponse response = reviewService.analyzeSentiment(1L);
+
+        assertThat(response.sentiment()).isEqualTo(Sentiment.POSITIVE);
+        assertThat(response.summary()).isEqualTo("Okuyucu kitabı çok beğenmiş.");
+        assertThat(review.getSentiment()).isEqualTo(Sentiment.POSITIVE);
+    }
+
+    @Test
+    void analyzeSentiment_returnsExistingResultWithoutCallingAiWhenAlreadyAnalyzed() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap");
+        review.assignSentiment(Sentiment.POSITIVE, "Zaten üretilmiş özet");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+
+        SentimentResponse response = reviewService.analyzeSentiment(1L);
+
+        assertThat(response.summary()).isEqualTo("Zaten üretilmiş özet");
+        verifyNoInteractionsWithAi();
+    }
+
+    @Test
+    void analyzeSentiment_throwsWhenReviewNotFound() {
+        when(reviewRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reviewService.analyzeSentiment(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void analyzeSentiment_throwsWhenCommentIsBlank() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "   ");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+
+        assertThatThrownBy(() -> reviewService.analyzeSentiment(1L))
+                .isInstanceOf(EmptyReviewCommentException.class);
+
+        verifyNoInteractionsWithAi();
+    }
+
+    @Test
+    void analyzeSentiment_throwsWhenAiReturnsInvalidJson() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+        when(aiChatService.getChatReply(anyString(), anyString())).thenReturn("bu json değil");
+
+        assertThatThrownBy(() -> reviewService.analyzeSentiment(1L))
+                .isInstanceOf(SentimentParsingException.class);
+    }
+
+    @Test
+    void analyzeSentiment_throwsWhenAiReturnsInvalidSentimentValue() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+        when(aiChatService.getChatReply(anyString(), anyString()))
+                .thenReturn("{\"sentiment\":\"COOL\",\"summary\":\"Özet\"}");
+
+        assertThatThrownBy(() -> reviewService.analyzeSentiment(1L))
+                .isInstanceOf(SentimentParsingException.class);
+    }
+
+    @Test
+    void analyzeSentiment_throwsWhenSummaryTooLong() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+        String tooLongSummary = "a".repeat(121);
+        when(aiChatService.getChatReply(anyString(), anyString()))
+                .thenReturn("{\"sentiment\":\"POSITIVE\",\"summary\":\"" + tooLongSummary + "\"}");
+
+        assertThatThrownBy(() -> reviewService.analyzeSentiment(1L))
+                .isInstanceOf(SentimentParsingException.class);
+    }
+
+    @Test
+    void getSentiment_returnsStoredResult() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap");
+        review.assignSentiment(Sentiment.NEGATIVE, "Olumsuz bir özet");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+
+        SentimentResponse response = reviewService.getSentiment(1L);
+
+        assertThat(response.sentiment()).isEqualTo(Sentiment.NEGATIVE);
+        assertThat(response.summary()).isEqualTo("Olumsuz bir özet");
+    }
+
+    @Test
+    void getSentiment_returnsNullFieldsWhenNotYetAnalyzed() {
+        Book book = new Book("Simyacı", "978-0000000009", 1988);
+        User user = new User("ahmet", "hash", Role.USER);
+        Review review = new Review(book, user, 5, "Harika bir kitap");
+        when(reviewRepository.findById(1L)).thenReturn(Optional.of(review));
+
+        SentimentResponse response = reviewService.getSentiment(1L);
+
+        assertThat(response.sentiment()).isNull();
+        assertThat(response.summary()).isNull();
+    }
+
+    @Test
+    void getSentiment_throwsWhenReviewNotFound() {
+        when(reviewRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> reviewService.getSentiment(99L))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private void verifyNoInteractionsWithAi() {
+        verifyNoInteractions(aiChatService);
     }
 }

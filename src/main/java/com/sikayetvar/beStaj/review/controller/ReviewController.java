@@ -4,6 +4,7 @@ import com.sikayetvar.beStaj.review.dto.BookReviewsResponse;
 import com.sikayetvar.beStaj.review.dto.ReviewCreateRequest;
 import com.sikayetvar.beStaj.review.dto.ReviewResponse;
 import com.sikayetvar.beStaj.review.dto.ReviewUpdateRequest;
+import com.sikayetvar.beStaj.review.dto.SentimentResponse;
 import com.sikayetvar.beStaj.review.service.ReviewService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -89,5 +90,30 @@ public class ReviewController {
                 .map(GrantedAuthority::getAuthority)
                 .anyMatch("ROLE_ADMIN"::equals);
         reviewService.deleteReview(id, authentication.getName(), isAdmin);
+    }
+
+    /**
+     * Değerlendirmenin yorum metnini AI ile analiz edip duygu + kısa özet üretir ve kaydeder.
+     * Daha önce üretilmişse tekrar AI'a gitmeden mevcut sonucu döner.
+     *
+     * @param id Duygu analizi üretilecek değerlendirmenin id değeri
+     * @return Değerlendirmenin duygu analizi sonucu
+     */
+    @PostMapping("/api/reviews/{id}/sentiment")
+    public ResponseEntity<?> analyzeSentiment(@PathVariable Long id) {
+
+        return ResponseEntity.ok(reviewService.analyzeSentiment(id));
+    }
+
+    /**
+     * Değerlendirmenin kayıtlı duygu analizi sonucunu döner, hiçbir zaman AI'a gitmez.
+     *
+     * @param id Duygu analizi getirilecek değerlendirmenin id değeri
+     * @return Değerlendirmenin kayıtlı duygu analizi sonucu (henüz üretilmemişse alanlar boş/null)
+     */
+    @GetMapping("/api/reviews/{id}/sentiment")
+    public SentimentResponse getSentiment(@PathVariable Long id) {
+
+        return reviewService.getSentiment(id);
     }
 }

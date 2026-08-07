@@ -460,6 +460,39 @@
 					}
 				},
 				{
+					"name": "POST /api/reviews/{{reviewId}}/sentiment (200 beklenir, ilk üretim)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/reviews/{{reviewId}}/sentiment", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "{{reviewId}}", "sentiment"] }
+					}
+				},
+				{
+					"name": "Aynı review'a tekrar POST (200 beklenir, AI'a gitmeden aynı sonuç)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "POST",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/reviews/{{reviewId}}/sentiment", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "{{reviewId}}", "sentiment"] }
+					}
+				},
+				{
+					"name": "GET /api/reviews/{{reviewId}}/sentiment (kayıtlı sonucu okur)",
+					"event": [
+						{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }
+					],
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+						"url": { "raw": "{{baseUrl}}/api/reviews/{{reviewId}}/sentiment", "host": ["{{baseUrl}}"], "path": ["api", "reviews", "{{reviewId}}", "sentiment"] }
+					}
+				},
+				{
 					"name": "USER kendi yorumunu DELETE (204 beklenir)",
 					"event": [
 						{ "listen": "test", "script": { "exec": ["pm.test('status 204', () => pm.response.to.have.status(204));"] } }

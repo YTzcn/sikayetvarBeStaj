@@ -27,4 +27,23 @@ class ReviewExceptionHandlerTest {
         assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.CONFLICT.value());
         assertThat(problemDetail.getDetail()).isEqualTo("Bu kitaba zaten bir değerlendirme bıraktınız: 1");
     }
+
+    @Test
+    void handleSentimentParsingException_returnsInternalServerError() {
+        ProblemDetail problemDetail = handler.handleSentimentParsingException(
+                new SentimentParsingException("OpenAI modelinden geçerli bir JSON yanıtı alınamadı."));
+
+        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR.value());
+        assertThat(problemDetail.getDetail()).isEqualTo("OpenAI modelinden geçerli bir JSON yanıtı alınamadı.");
+    }
+
+    @Test
+    void handleEmptyReviewCommentException_returnsBadRequest() {
+        ProblemDetail problemDetail = handler.handleEmptyReviewCommentException(
+                new EmptyReviewCommentException("Yorum metni olmayan bir değerlendirme için duygu analizi yapılamaz."));
+
+        assertThat(problemDetail.getStatus()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(problemDetail.getDetail())
+                .isEqualTo("Yorum metni olmayan bir değerlendirme için duygu analizi yapılamaz.");
+    }
 }

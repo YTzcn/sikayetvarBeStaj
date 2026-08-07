@@ -93,6 +93,48 @@ class OpenAiChatServiceTest {
     }
 
     @Test
+    void blankApiKey_systemAndUserOverload_throwsExceptionWithoutSendingRequest() {
+        OpenAiProperties blankApiKeyProperties = new OpenAiProperties("https://api.openai.com/v1", "", MODEL, 30);
+        OpenAiChatService serviceWithBlankApiKey = new OpenAiChatService(restClient, blankApiKeyProperties);
+
+        assertThatThrownBy(() -> serviceWithBlankApiKey.getChatReply("system talimatı", "kullanıcı mesajı"))
+                .isInstanceOf(OpenAiIntegrationException.class)
+                .hasMessageContaining("OPENAI_API_KEY");
+
+        verifyNoInteractions(restClient);
+    }
+
+    @Test
+    void sendsRequestWithSeparateSystemAndUserRoles() {
+        mockRequestChain();
+        when(responseSpec.body(OpenAiChatResponse.class)).thenReturn(
+                new OpenAiChatResponse(List.of(new OpenAiChoice(new OpenAiMessage("assistant", "ok")))));
+
+        service.getChatReply("sadece JSON dön", "yorum metni");
+
+        ArgumentCaptor<OpenAiChatRequest> requestCaptor = ArgumentCaptor.forClass(OpenAiChatRequest.class);
+        verify(requestBodySpec).body(requestCaptor.capture());
+
+        OpenAiChatRequest sentRequest = requestCaptor.getValue();
+        assertThat(sentRequest.messages()).hasSize(2);
+        assertThat(sentRequest.messages().get(0).role()).isEqualTo("system");
+        assertThat(sentRequest.messages().get(0).content()).isEqualTo("sadece JSON dön");
+        assertThat(sentRequest.messages().get(1).role()).isEqualTo("user");
+        assertThat(sentRequest.messages().get(1).content()).isEqualTo("yorum metni");
+    }
+
+    @Test
+    void systemAndUserOverload_returnsModelReply() {
+        mockRequestChain();
+        when(responseSpec.body(OpenAiChatResponse.class)).thenReturn(
+                new OpenAiChatResponse(List.of(new OpenAiChoice(new OpenAiMessage("assistant", "{\"a\":1}")))));
+
+        String reply = service.getChatReply("system", "user");
+
+        assertThat(reply).isEqualTo("{\"a\":1}");
+    }
+
+    @Test
     void networkErrorDuringRequest_wrapsInCustomException() {
         mockRequestChain();
         when(responseSpec.body(OpenAiChatResponse.class)).thenThrow(new RestClientException("connection error"));

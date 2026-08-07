@@ -26,6 +26,7 @@ public class OpenAiChatService implements AiChatService {
 
     static final String CHAT_COMPLETIONS_PATH = "/chat/completions";
     static final String ROLE_USER = "user";
+    static final String ROLE_SYSTEM = "system";
 
     final RestClient openAiRestClient;
     final OpenAiProperties properties;
@@ -48,6 +49,32 @@ public class OpenAiChatService implements AiChatService {
         OpenAiChatRequest request = new OpenAiChatRequest(
                 properties.model(),
                 List.of(new OpenAiMessage(ROLE_USER, userMessage))
+        );
+
+        OpenAiChatResponse response = sendRequest(request);
+
+        return extractReply(response);
+    }
+
+    /**
+     * Sistem talimatını ve kullanıcı mesajını ayrı rollerde OpenAI modeline iletir ve üretilen yanıtı döndürür.
+     *
+     * @param systemPrompt modele verilecek sistem talimatı
+     * @param userMessage  analiz edilecek/işlenecek asıl içerik
+     * @return modelin ürettiği yanıt metni
+     * @throws OpenAiIntegrationException API anahtarı tanımlı değilse, istek başarısız olursa
+     *                                     veya model boş/eksik yanıt dönerse fırlatılır
+     */
+    @Override
+    public String getChatReply(String systemPrompt, String userMessage) {
+
+        if (properties.apiKey() == null || properties.apiKey().isBlank())
+            throw new OpenAiIntegrationException(
+                    "OPENAI_API_KEY tanımlı değil. Lütfen ortam değişkeni olarak ayarlayın.");
+
+        OpenAiChatRequest request = new OpenAiChatRequest(
+                properties.model(),
+                List.of(new OpenAiMessage(ROLE_SYSTEM, systemPrompt), new OpenAiMessage(ROLE_USER, userMessage))
         );
 
         OpenAiChatResponse response = sendRequest(request);

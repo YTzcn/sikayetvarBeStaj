@@ -4,6 +4,8 @@ import com.sikayetvar.beStaj.auth.entity.User;
 import com.sikayetvar.beStaj.book.entity.Book;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -54,6 +56,13 @@ public class Review {
     @Column(name = "deleted", nullable = false)
     private boolean deleted = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "sentiment")
+    private Sentiment sentiment;
+
+    @Column(name = "sentiment_summary", length = 120)
+    private String sentimentSummary;
+
     public Review(Book book, User user, Integer rating, String comment) {
         this.book = book;
         this.user = user;
@@ -64,5 +73,10 @@ public class Review {
 
     public void delete() {
         this.deleted = true;
+    }
+
+    public void assignSentiment(Sentiment sentiment, String summary) {
+        this.sentiment = sentiment;
+        this.sentimentSummary = summary;
     }
 }

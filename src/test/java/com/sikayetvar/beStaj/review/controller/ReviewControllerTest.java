@@ -4,6 +4,8 @@ import com.sikayetvar.beStaj.review.dto.BookReviewsResponse;
 import com.sikayetvar.beStaj.review.dto.ReviewCreateRequest;
 import com.sikayetvar.beStaj.review.dto.ReviewResponse;
 import com.sikayetvar.beStaj.review.dto.ReviewUpdateRequest;
+import com.sikayetvar.beStaj.review.dto.SentimentResponse;
+import com.sikayetvar.beStaj.review.entity.Sentiment;
 import com.sikayetvar.beStaj.review.service.ReviewService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -90,6 +92,27 @@ class ReviewControllerTest {
         controller.deleteReview(1L, authentication);
 
         verify(reviewService).deleteReview(1L, "yonetici", true);
+    }
+
+    @Test
+    void analyzeSentiment_delegatesToServiceAndReturnsOk() {
+        SentimentResponse expected = new SentimentResponse(Sentiment.POSITIVE, "Olumlu bir özet");
+        when(reviewService.analyzeSentiment(1L)).thenReturn(expected);
+
+        ResponseEntity<?> actual = controller.analyzeSentiment(1L);
+
+        assertThat(actual.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(actual.getBody()).isEqualTo(expected);
+    }
+
+    @Test
+    void getSentiment_delegatesToServiceAndReturnsResponse() {
+        SentimentResponse expected = new SentimentResponse(Sentiment.NEGATIVE, "Olumsuz bir özet");
+        when(reviewService.getSentiment(1L)).thenReturn(expected);
+
+        SentimentResponse actual = controller.getSentiment(1L);
+
+        assertThat(actual).isEqualTo(expected);
     }
 
     private static Authentication userAuthentication(String username) {
